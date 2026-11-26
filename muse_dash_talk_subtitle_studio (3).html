@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muse Dash .talk Subtitle Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        bgMain: '#0c0e14',
+                        bgPanel: '#141722',
+                        bgPanel2: '#1b1f2e',
+                        accentCyan: '#00e5ff',
+                        accentPink: '#ff2a85'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            background-color: #0c0e14;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #0c0e14; }
+        ::-webkit-scrollbar-thumb { background: #2b3148; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #414a6b; }
+
+        .stage-grid {
+            background-image:
+                linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+
+        .drag-over-stage {
+            box-shadow: inset 0 0 0 3px #00e5ff;
+        }
+
+        /* 8 Smooth Resize Handles */
+        .resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffffff;
+            border: 2px solid #00e5ff;
+            border-radius: 2px;
+            z-index: 30;
+            pointer-events: auto;
+        }
+        .handle-nw { top: -5px; left: -5px; cursor: nwse-resize; }
+        .handle-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+        .handle-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+        .handle-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+        .handle-n  { top: -5px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+        .handle-s  { bottom: -5px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+        .handle-w  { top: 50%; left: -5px; transform: translateY(-50%); cursor: ew-resize; }
+        .handle-e  { top: 50%; right: -5px; transform: translateY(-50%); cursor: ew-resize; }
+
+        .inline-editable:focus {
+            outline: 2px solid #00e5ff;
+            background: rgba(0, 229, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        /* Timeline clip trim handles */
+        .clip-handle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 7px;
+            cursor: ew-resize;
+            z-index: 5;
+        }
+        .clip-handle:hover {
+            background: rgba(255, 255, 255, 0.45);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans select-none">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 1. TOP HEADER BAR -->
+    <header class="bg-bgPanel border-b border-slate-800 px-3 sm:px-4 py-2 sticky top-0 z-40">
+        <div class="max-w-[1800px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accentPink to-accentCyan flex items-center justify-center font-bold text-slate-950 text-xs shadow">
+                    MD
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm font-bold tracking-tight text-white">Muse Dash <span class="text-accentCyan">.talk</span> Studio</h1>
+                        <span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-cyan-500/15 text-accentCyan border border-cyan-500/30">60FPS v2</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Zero-Lag MP4/Audio Sync & Pro Timeline Editor</p>
+                </div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <!-- Load Media -->
+                <label class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-accentCyan border border-cyan-500/30 text-xs font-semibold cursor-pointer transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+                    <span>Load Video / Audio</span>
+                    <input id="mediaFileInput" type="file" accept="video/mp4,video/webm,audio/mpeg,audio/ogg,audio/wav,audio/*" class="hidden">
+                </label>
+
+                <!-- Shift All Times -->
+                <div class="flex items-center bg-bgMain border border-slate-800 rounded-lg p-0.5">
+                    <input id="inputGlobalOffset" type="number" step="0.01" placeholder="+1.42s" class="w-16 sm:w-20 bg-transparent text-xs font-mono text-slate-100 px-1.5 py-1 focus:outline-none select-text">
+                    <button id="btnApplyOffset" class="px-2 py-1 rounded bg-bgPanel2 hover:bg-slate-700 text-accentCyan text-xs font-medium transition" title="Shift all subtitle timestamps">
+                        Shift All
+                    </button>
+                </div>
+
+                <!-- Force 1-Line All -->
+                <button id="btnForceOneLineAll" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/25 text-xs font-medium transition flex items-center gap-1" title="Remove all line breaks and auto-fit dialogSize.x">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                    <span class="hidden md:inline">Force 1-Line All</span>
+                </button>
+
+                <!-- Import -->
+                <button id="btnOpenImport" class="px-2.5 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-accentCyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Import
+                </button>
+
+                <!-- Copy JSON -->
+                <button id="btnCopyJson" class="px-2.5 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    Copy JSON
+                </button>
+
+                <!-- Export map2.talk -->
+                <button id="btnExportTalk" class="px-3 py-1.5 rounded-lg bg-accentPink hover:bg-pink-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export map2.talk
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. MAIN WORKSPACE: STAGE (LEFT) + INSPECTOR & LIST (RIGHT) -->
+    <main class="flex-1 max-w-[1800px] w-full mx-auto p-3 flex flex-col gap-3 min-h-0">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+
+            <!-- CENTER/LEFT: 16:9 STAGE + TRANSPORT CONTROLS (8 cols) -->
+            <div class="xl:col-span-8 flex flex-col bg-bgPanel border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+                <!-- Stage Status Strip -->
+                <div class="px-3 py-1.5 border-b border-slate-800 bg-bgPanel2/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-accentCyan"></span>
+                        <span class="font-semibold text-slate-200 uppercase tracking-wider text-[11px]">16:9 Preview Stage</span>
+                        <span id="mediaFilenameBadge" class="hidden px-2 py-0.5 rounded bg-bgMain border border-slate-700 text-[11px] font-mono text-accentCyan max-w-[240px] truncate"></span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] text-slate-300">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input id="toggleStageGuides" type="checkbox" checked class="rounded bg-slate-800 border-slate-700 accent-cyan-400">
+                            Lane Guides
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input id="toggleBoundingBox" type="checkbox" checked class="rounded bg-slate-800 border-slate-700 accent-pink-500">
+                            Box Outlines
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 16:9 Interactive Video Stage -->
+                <div id="stageContainer" class="relative w-full aspect-video bg-[#080a10] stage-grid overflow-hidden cursor-default">
+                    <video id="videoPlayer" class="hidden absolute inset-0 w-full h-full object-contain bg-black pointer-events-none" playsinline></video>
+                    <audio id="audioPlayer" class="hidden"></audio>
+
+                    <!-- Muse Dash 2-Lane Guides -->
+                    <div id="stageGuidesLayer" class="absolute inset-0 pointer-events-none">
+                        <div class="absolute inset-x-0 top-[33%] border-t border-dashed border-cyan-400/20"></div>
+                        <div class="absolute inset-x-0 top-[67%] border-t border-dashed border-pink-400/20"></div>
+                        <div class="absolute inset-y-0 left-1/2 border-l border-slate-700/35"></div>
+                        <div class="absolute left-[12%] top-[33%] -translate-y-1/2 flex items-center gap-1.5 opacity-55">
+                            <span class="w-6 h-6 rounded-full border border-cyan-400/60 bg-cyan-500/10 flex items-center justify-center text-[10px] font-bold text-cyan-300">G</span>
+                            <span class="text-[10px] font-mono text-cyan-300/80">Air</span>
+                        </div>
+                        <div class="absolute left-[12%] top-[67%] -translate-y-1/2 flex items-center gap-1.5 opacity-55">
+                            <span class="w-6 h-6 rounded-full border border-pink-400/60 bg-pink-500/10 flex items-center justify-center text-[10px] font-bold text-pink-300">G</span>
+                            <span class="text-[10px] font-mono text-pink-300/80">Ground</span>
+                        </div>
+                        <div class="absolute right-[10%] top-[50%] -translate-y-1/2 flex items-center gap-1.5 opacity-50">
+                            <span class="text-[10px] font-mono text-rose-300/80">Boss</span>
+                            <span class="w-8 h-8 rounded-lg border border-rose-500/50 bg-rose-500/10 flex items-center justify-center text-[10px] font-bold text-rose-300">B</span>
+                        </div>
+                        <div class="absolute top-2 left-3 text-[10px] font-mono text-slate-500">dialogIndex: 0 (Above)</div>
+                        <div class="absolute bottom-2 left-3 text-[10px] font-mono text-slate-500">dialogIndex: 1 (Below)</div>
+                    </div>
+
+                    <!-- Drag & Drop Overlay -->
+                    <div id="stageDropHint" class="hidden absolute inset-0 bg-cyan-950/75 flex items-center justify-center z-50 pointer-events-none">
+                        <div class="px-5 py-3 rounded-xl bg-bgPanel border-2 border-dashed border-accentCyan text-accentCyan font-semibold text-sm">
+                            Drop MP4 / WebM / MP3 / OGG / WAV here
+                        </div>
+                    </div>
+
+                    <!-- Active Subtitle Overlay Layer -->
+                    <div id="stageOverlay" class="absolute inset-0 z-10 pointer-events-none"></div>
+
+                    <!-- Floating Quick-Edit Toolbar (only when selected) -->
+                    <div id="floatingToolbar" class="hidden absolute z-40 bg-bgPanel border border-slate-700 rounded-xl px-2 py-1.5 shadow-2xl flex flex-wrap items-center gap-1.5 pointer-events-auto" style="transform: translateX(-50%);">
+                        <input id="ftColorPicker" type="color" class="w-6 h-6 rounded bg-transparent border border-slate-600 cursor-pointer p-0" title="Text Color">
+                        <div id="ftSwatches" class="flex items-center gap-1 pr-1.5 border-r border-slate-700"></div>
+
+                        <div class="flex items-center gap-0.5 pr-1.5 border-r border-slate-700">
+                            <button id="ftSizeDown" class="w-6 h-6 rounded hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Font Size -">-</button>
+                            <span id="ftSizeLabel" class="text-[11px] font-mono text-accentCyan w-7 text-center">48</span>
+                            <button id="ftSizeUp" class="w-6 h-6 rounded hover:bg-slate-700 text-slate-200 font-bold text-xs" title="Font Size +">+</button>
+                        </div>
+
+                        <div class="flex items-center gap-0.5 pr-1.5 border-r border-slate-700">
+                            <button id="ftBold" class="w-6 h-6 rounded text-xs font-bold" title="Bold (<b>)">B</button>
+                            <button id="ftItalic" class="w-6 h-6 rounded text-xs italic font-serif" title="Italic (<i>)">I</button>
+                        </div>
+
+                        <div class="flex items-center gap-0.5 pr-1.5 border-r border-slate-700">
+                            <button id="ftAlign0" class="w-6 h-6 rounded flex items-center justify-center" title="Left">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="3" y2="12"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
+                            </button>
+                            <button id="ftAlign1" class="w-6 h-6 rounded flex items-center justify-center" title="Center">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="6" x2="3" y2="6"/><line x1="18" y1="12" x2="6" y2="12"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
+                            </button>
+                            <button id="ftAlign2" class="w-6 h-6 rounded flex items-center justify-center" title="Right">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="12" x2="9" y2="12"/><line x1="21" y1="18" x2="7" y2="18"/></svg>
+                            </button>
+                        </div>
+
+                        <select id="ftDialogType" class="bg-bgMain border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-200 focus:outline-none" title="dialogType">
+                            <option value="2">Stage</option>
+                            <option value="1">Boss</option>
+                            <option value="0">Girl</option>
+                        </select>
+
+                        <select id="ftDialogIndex" class="bg-bgMain border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-200 focus:outline-none" title="dialogIndex">
+                            <option value="0">Above</option>
+                            <option value="1">Below</option>
+                        </select>
+
+                        <button id="ftAutoFit" class="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-semibold" title="Auto-Fit 1 Line">1-Line</button>
+
+                        <button id="ftClose" class="w-6 h-6 rounded hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold" title="Deselect (Esc)">✕</button>
+                    </div>
+                </div>
+
+                <!-- 3. TRANSPORT CONTROLS BAR -->
+                <div class="px-3 py-2 bg-bgPanel border-t border-slate-800 flex flex-wrap items-center gap-2.5">
+                    <!-- Play / Pause (Crisp SVG) -->
+                    <button id="btnPlayPause" class="w-9 h-9 rounded-lg bg-accentPink hover:bg-pink-500 text-white flex items-center justify-center transition shadow" title="Play / Pause (Space)">
+                        <!-- Solid Play Triangle -->
+                        <svg id="iconPlay" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+                        <!-- Two-Bar Pause -->
+                        <svg id="iconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                    </button>
+
+                    <!-- Dedicated Stop Button (Crisp Square SVG) -->
+                    <button id="btnStop" class="w-9 h-9 rounded-lg bg-bgPanel2 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition" title="Stop & Reset to 0.00s">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+                    </button>
+
+                    <!-- Step -0.01s / +0.01s -->
+                    <div class="flex items-center gap-1">
+                        <button id="btnStepBack" class="px-2 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-300" title="Step back 0.01s (Left Arrow)">-0.01s</button>
+                        <button id="btnStepFwd" class="px-2 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-300" title="Step forward 0.01s (Right Arrow)">+0.01s</button>
+                    </div>
+
+                    <!-- Large Monospace Timecode Readout -->
+                    <div class="px-2.5 py-1 rounded-lg bg-bgMain border border-slate-800 font-mono text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <span id="timecodeFormatted" class="text-accentCyan">00:00.00</span>
+                        <span class="text-slate-600">|</span>
+                        <span id="timecodeSeconds" class="text-slate-300">0.00s</span>
+                    </div>
+
+                    <!-- Quick Set Start / End -->
+                    <div class="flex items-center gap-1">
+                        <button id="btnQuickSetStart" class="px-2 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-cyan-300" title="Set Selected Start = Playhead ([)">[ Start</button>
+                        <button id="btnQuickSetEnd" class="px-2 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-pink-300" title="Set Selected End = Playhead (])">End ]</button>
+                    </div>
+
+                    <div class="flex-1"></div>
+
+                    <!-- Speed Selector -->
+                    <div class="flex items-center gap-0.5 bg-bgMain border border-slate-800 rounded-lg p-0.5 text-[11px] font-mono">
+                        <button data-speed="0.25" class="speed-btn px-1.5 py-1 rounded text-slate-400 hover:text-white">0.25x</button>
+                        <button data-speed="0.5" class="speed-btn px-1.5 py-1 rounded text-slate-400 hover:text-white">0.5x</button>
+                        <button data-speed="0.75" class="speed-btn px-1.5 py-1 rounded text-slate-400 hover:text-white">0.75x</button>
+                        <button data-speed="1" class="speed-btn px-1.5 py-1 rounded bg-slate-700 text-white font-semibold">1x</button>
+                    </div>
+
+                    <!-- Volume -->
+                    <div class="flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                        <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.85" class="w-16 accent-cyan-400 cursor-pointer h-1.5">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. RIGHT SIDEBAR: SUBTITLE LIST + PROPERTIES INSPECTOR (4 cols) -->
+            <div class="xl:col-span-4 flex flex-col gap-3">
+                <!-- Properties Inspector -->
+                <div class="bg-bgPanel border border-slate-800 rounded-xl p-3.5 shadow-xl">
+                    <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-800">
+                        <h2 class="text-xs font-bold text-white uppercase tracking-wider">Properties Inspector</h2>
+                        <span id="selectedBadge" class="px-2 py-0.5 rounded bg-cyan-500/15 text-accentCyan border border-cyan-500/30 font-mono text-[11px] font-bold">None</span>
+                    </div>
+
+                    <!-- Empty State when deselected -->
+                    <div id="inspectorEmpty" class="py-8 text-center text-xs text-slate-400">
+                        Click a subtitle on the stage, timeline, or list to edit.<br>
+                        <span class="text-[11px] text-slate-500">Click empty space or press Esc to deselect.</span>
+                    </div>
+
+                    <!-- Active Inspector Form -->
+                    <div id="inspectorForm" class="hidden space-y-3">
+                        <!-- Text Input -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-medium text-slate-400">Text</label>
+                                <label class="flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer">
+                                    <input id="toggleAllowMultiline" type="checkbox" class="rounded bg-slate-800 border-slate-700 accent-cyan-400">
+                                    Allow Multiline
+                                </label>
+                            </div>
+                            <input id="fieldTextSingle" type="text" class="w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-accentCyan select-text">
+                            <textarea id="fieldTextMulti" rows="2" class="hidden w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-accentCyan select-text"></textarea>
+                        </div>
+
+                        <!-- Start & End Time (0.01s) -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">Start (s)</label>
+                                <input id="fieldStart" type="number" step="0.01" class="w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-accentCyan focus:outline-none focus:border-accentCyan select-text">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">End (s)</label>
+                                <input id="fieldEnd" type="number" step="0.01" class="w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-accentPink focus:outline-none focus:border-accentPink select-text">
+                            </div>
+                        </div>
+
+                        <!-- Exact dialogSize X & Y (50 - 8000) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-medium text-slate-400">dialogSize (50 – 8000px)</label>
+                                <button id="btnAutoFitLine" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-semibold">Auto-Fit 1-Line</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="flex items-center bg-bgMain border border-slate-800 rounded-lg px-2">
+                                    <span class="text-[11px] font-mono text-slate-500 mr-1.5">X</span>
+                                    <input id="fieldBoxX" type="number" min="50" max="8000" step="1" class="w-full bg-transparent py-1.5 text-xs font-mono text-white focus:outline-none select-text">
+                                </div>
+                                <div class="flex items-center bg-bgMain border border-slate-800 rounded-lg px-2">
+                                    <span class="text-[11px] font-mono text-slate-500 mr-1.5">Y</span>
+                                    <input id="fieldBoxY" type="number" min="50" max="8000" step="1" class="w-full bg-transparent py-1.5 text-xs font-mono text-white focus:outline-none select-text">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Type, Index, Alignment -->
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">dialogType</label>
+                                <select id="fieldDialogType" class="w-full bg-bgMain border border-slate-800 rounded-lg px-1.5 py-1.5 text-xs text-white focus:outline-none focus:border-accentCyan">
+                                    <option value="2">2: Stage</option>
+                                    <option value="1">1: Boss</option>
+                                    <option value="0">0: Girl</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">dialogIndex</label>
+                                <select id="fieldDialogIndex" class="w-full bg-bgMain border border-slate-800 rounded-lg px-1.5 py-1.5 text-xs text-white focus:outline-none focus:border-accentCyan">
+                                    <option value="0">0: Above</option>
+                                    <option value="1">1: Below</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">alignment</label>
+                                <select id="fieldAlignment" class="w-full bg-bgMain border border-slate-800 rounded-lg px-1.5 py-1.5 text-xs text-white focus:outline-none focus:border-accentCyan">
+                                    <option value="0">0: Left</option>
+                                    <option value="1">1: Center</option>
+                                    <option value="2">2: Right</option>
+                                    <option value="3">3: Justified</option>
+                                    <option value="4">4: ForceJust</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Font Size & Speed -->
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">fontSize</label>
+                                <input id="fieldFontSize" type="number" min="10" max="200" step="1" class="w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-accentCyan select-text">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">speed</label>
+                                <input id="fieldSpeed" type="number" min="0.1" step="0.1" class="w-full bg-bgMain border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-accentCyan select-text">
+                            </div>
+                        </div>
+
+                        <!-- Colors -->
+                        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">textColor & Alpha</label>
+                                <div class="flex items-center gap-1 mb-1">
+                                    <input id="fieldTextColor" type="color" class="w-7 h-6 rounded bg-bgMain border border-slate-700 cursor-pointer p-0">
+                                    <input id="fieldTextHex" type="text" maxlength="7" class="w-full bg-bgMain border border-slate-800 rounded px-1.5 py-0.5 text-[11px] font-mono uppercase text-slate-200 select-text">
+                                </div>
+                                <input id="fieldTextAlpha" type="range" min="0" max="1" step="0.01" class="w-full accent-pink-500 h-1">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-400 mb-1">bgColor & Alpha</label>
+                                <div class="flex items-center gap-1 mb-1">
+                                    <input id="fieldBgColor" type="color" class="w-7 h-6 rounded bg-bgMain border border-slate-700 cursor-pointer p-0">
+                                    <input id="fieldBgHex" type="text" maxlength="7" class="w-full bg-bgMain border border-slate-800 rounded px-1.5 py-0.5 text-[11px] font-mono uppercase text-slate-200 select-text">
+                                </div>
+                                <input id="fieldBgAlpha" type="range" min="0" max="1" step="0.01" class="w-full accent-cyan-400 h-1">
+                            </div>
+                        </div>
+
+                        <!-- Style & State Flags -->
+                        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-800 text-xs">
+                            <div class="flex items-center gap-3">
+                                <label class="flex items-center gap-1 cursor-pointer"><input id="fieldBold" type="checkbox" class="accent-pink-500"><b>Bold</b></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input id="fieldItalic" type="checkbox" class="accent-pink-500"><i>Italic</i></label>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <label class="flex items-center gap-1 cursor-pointer text-amber-300" title="Keep box open at End time (omits dialogState: 2 hide event)">
+                                    <input id="fieldKeep" type="checkbox" class="accent-amber-400">Keep Open
+                                </label>
+                                <label class="flex items-center gap-1 cursor-pointer text-accentCyan" title="Seamless text swap using dialogState: 0 instead of 1">
+                                    <input id="fieldChain" type="checkbox" class="accent-cyan-400">Chain
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Compact Subtitle List -->
+                <div class="bg-bgPanel border border-slate-800 rounded-xl flex flex-col max-h-[260px] shadow-xl">
+                    <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-slate-200 uppercase tracking-wider">Subtitles</span>
+                            <span id="subCountBadge" class="px-1.5 py-0.5 rounded bg-bgMain border border-slate-800 text-[11px] font-mono text-slate-300">0</span>
+                        </div>
+                        <button id="btnAddRow" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-accentCyan border border-cyan-500/30 text-xs font-semibold transition">
+                            + Add Line
+                        </button>
+                    </div>
+                    <div id="subtitleList" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. PRO VIDEO-EDITOR ZOOMABLE TIMELINE (FULL WIDTH BOTTOM PANEL) -->
+        <section class="bg-bgPanel border border-slate-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
+            <!-- Timeline Header & Zoom Controls -->
+            <div class="px-3 py-1.5 border-b border-slate-800 bg-bgPanel2/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Pro Timeline</span>
+                    <span class="text-[11px] text-slate-400 hidden sm:inline">Drag clip to move · Drag edges to trim · Ctrl + Wheel to zoom to 0.01s</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnZoomOut" class="w-6 h-6 rounded bg-bgMain hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold" title="Zoom Out">-</button>
+                    <input id="zoomSlider" type="range" min="10" max="600" step="5" value="80" class="w-28 sm:w-40 accent-cyan-400 cursor-pointer h-1.5">
+                    <button id="btnZoomIn" class="w-6 h-6 rounded bg-bgMain hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold" title="Zoom In">+</button>
+                    <span id="zoomLabel" class="font-mono text-[11px] text-accentCyan w-16 text-right">80 px/s</span>
+                </div>
+            </div>
+
+            <!-- Scrollable Timeline Viewport -->
+            <div id="timelineScroll" class="relative overflow-x-auto overflow-y-hidden bg-bgMain" style="height: 112px;">
+                <!-- Full Virtual Width Container -->
+                <div id="timelineContent" class="relative h-full">
+                    <!-- Sticky Canvas Time Ruler (60fps virtualized) -->
+                    <canvas id="rulerCanvas" class="sticky left-0 top-0 block cursor-ew-resize z-10 border-b border-slate-800 bg-[#10131d]" height="28"></canvas>
+
+                    <!-- Interactive Subtitle Clips Track -->
+                    <div id="clipsTrack" class="relative w-full" style="height: 84px;"></div>
+
+                    <!-- GPU-Accelerated Playhead -->
+                    <div id="timelinePlayhead" class="absolute top-0 bottom-0 left-0 w-0.5 bg-accentPink z-30 pointer-events-none" style="will-change: transform; transform: translate3d(0px, 0, 0);">
+                        <div class="w-3 h-3 -ml-[5px] bg-accentPink rounded-b-sm"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- IMPORT MODAL -->
+    <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div class="bg-bgPanel border border-slate-800 rounded-xl max-w-2xl w-full p-4 shadow-2xl flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div>
+                    <h3 class="text-sm font-bold text-white">Import Subtitles (.talk / .txt / .srt)</h3>
+                    <p class="text-[11px] text-slate-400">Supports Muse Dash JSON v1 & v2, shorthand .txt, and auto-deduplicated .srt</p>
+                </div>
+                <button id="btnCloseImport" class="text-slate-400 hover:text-white px-2 py-1 text-sm">✕</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="px-3 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 text-accentCyan text-xs font-semibold border border-slate-700 cursor-pointer">
+                    Choose File (.talk / .json / .txt / .srt)
+                    <input id="importFileInput" type="file" accept=".talk,.json,.txt,.srt" class="hidden">
+                </label>
+                <div class="flex items-center gap-1.5 text-xs">
+                    <span class="text-slate-400">Time Offset (s):</span>
+                    <input id="importOffsetInput" type="number" step="0.0001" value="0" class="w-24 bg-bgMain border border-slate-700 rounded-lg px-2 py-1 font-mono text-accentCyan select-text">
+                </div>
+            </div>
+            <textarea id="importTextarea" rows="9" placeholder="Paste .talk JSON, .srt, or shorthand .txt here..." class="w-full bg-bgMain border border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-accentCyan select-text"></textarea>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button id="btnCancelImport" class="px-3 py-1.5 rounded-lg bg-bgPanel2 hover:bg-slate-700 text-slate-300 text-xs">Cancel</button>
+                <button id="btnConfirmImport" class="px-4 py-1.5 rounded-lg bg-accentCyan hover:bg-cyan-300 text-slate-950 text-xs font-bold">Import</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & SAMPLE DATA
+        // ==========================================
+        const PRESET_SWATCHES = ['#FFFFFF', '#00E5FF', '#F6FF0A', '#FF1744', '#FF2A85', '#00E676'];
+        const NAMED_COLORS = {
+            white: '#FFFFFF', black: '#000000', red: '#FF0202', yellow: '#F6FF0A',
+            green: '#02FF00', blue: '#0120FF', cyan: '#05FFF6', pink: '#FF3AD2',
+            magenta: '#FF02DC', orange: '#FF3502', purple: '#9B00FF', gray: '#94A3B8',
+            gold: '#FFE20D', crimson: '#E40057', darkred: '#AF0012'
+        };
+        const TYPE_NAMES = { 0: 'Girl', 1: 'Boss', 2: 'Stage' };
+        const ALIGN_NAMES = { 0: 'Left', 1: 'Center', 2: 'Right', 3: 'Justified', 4: 'ForceJust' };
+        const ALIGN_CSS = { 0: 'left', 1: 'center', 2: 'right', 3: 'justify', 4: 'justify' };
+
+        let subtitles = [
+            { id: 1, start: 2.04, end: 4.71, text: 'キラめくこの世界', color: '#00E5FF', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5, fontSize: 48, boxX: 620, boxY: 150, dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1, bold: false, italic: false, keep: false, chain: false },
+            { id: 2, start: 5.00, end: 7.40, text: 'Nイね。', color: '#FF1744', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5, fontSize: 64, boxX: 460, boxY: 180, dialogType: 2, dialogIndex: 0, alignment: 1, speed: 1, bold: true, italic: false, keep: false, chain: false },
+            { id: 3, start: 8.00, end: 8.60, text: 'Night', color: '#FF2A85', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5, fontSize: 52, boxX: 820, boxY: 160, dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1, bold: true, italic: false, keep: true, chain: false },
+            { id: 4, start: 8.60, end: 9.20, text: 'Night Night 内内', color: '#FF2A85', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5, fontSize: 52, boxX: 820, boxY: 160, dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1, bold: true, italic: false, keep: true, chain: true },
+            { id: 5, start: 9.20, end: 11.20, text: 'Night Night 内内 nainai 無い無い', color: '#FF2A85', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5, fontSize: 52, boxX: 1020, boxY: 160, dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1, bold: true, italic: false, keep: false, chain: true }
+        ];
+
+        let selectedId = 1;
+        let nextId = 6;
+        let currentTime = 2.04;
+        let maxDuration = 20;
+        let pxPerSec = 80; // Zoom: 10 to 600 px/sec
+        let isPlaying = false;
+        let playbackRate = 1;
+        let mediaMode = 'none'; // 'none' | 'video' | 'audio'
+        let lastFrameTs = 0;
+
+        // Performance cache: only re-render stage overlay during playback when active set changes
+        let lastActiveKey = '';
+        let isInlineEditing = false;
+
+        // Drag/Resize states
+        let stageDrag = null;    // { mode: 'drag'|'resize', handle?, sub, startX, startY, origX, origY, scale }
+        let timelineDrag = null; // { mode: 'scrub'|'move'|'trimL'|'trimR', sub?, startClientX, origStart, origEnd }
+
+        // ==========================================
+        // 2. DOM ELEMENTS
+        // ==========================================
+        const stageContainer = document.getElementById('stageContainer');
+        const stageOverlay = document.getElementById('stageOverlay');
+        const stageGuidesLayer = document.getElementById('stageGuidesLayer');
+        const stageDropHint = document.getElementById('stageDropHint');
+        const floatingToolbar = document.getElementById('floatingToolbar');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const mediaFilenameBadge = document.getElementById('mediaFilenameBadge');
+        const toggleStageGuides = document.getElementById('toggleStageGuides');
+        const toggleBoundingBox = document.getElementById('toggleBoundingBox');
+
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const iconPlay = document.getElementById('iconPlay');
+        const iconPause = document.getElementById('iconPause');
+        const timecodeFormatted = document.getElementById('timecodeFormatted');
+        const timecodeSeconds = document.getElementById('timecodeSeconds');
+        const volumeSlider = document.getElementById('volumeSlider');
+
+        // Timeline DOM
+        const timelineScroll = document.getElementById('timelineScroll');
+        const timelineContent = document.getElementById('timelineContent');
+        const rulerCanvas = document.getElementById('rulerCanvas');
+        const rulerCtx = rulerCanvas.getContext('2d');
+        const clipsTrack = document.getElementById('clipsTrack');
+        const timelinePlayhead = document.getElementById('timelinePlayhead');
+        const zoomSlider = document.getElementById('zoomSlider');
+        const zoomLabel = document.getElementById('zoomLabel');
+
+        // Inspector & List DOM
+        const inspectorEmpty = document.getElementById('inspectorEmpty');
+        const inspectorForm = document.getElementById('inspectorForm');
+        const selectedBadge = document.getElementById('selectedBadge');
+        const subtitleListEl = document.getElementById('subtitleList');
+        const subCountBadge = document.getElementById('subCountBadge');
+
+        const fieldTextSingle = document.getElementById('fieldTextSingle');
+        const fieldTextMulti = document.getElementById('fieldTextMulti');
+        const toggleAllowMultiline = document.getElementById('toggleAllowMultiline');
+        const fieldStart = document.getElementById('fieldStart');
+        const fieldEnd = document.getElementById('fieldEnd');
+        const fieldBoxX = document.getElementById('fieldBoxX');
+        const fieldBoxY = document.getElementById('fieldBoxY');
+        const fieldDialogType = document.getElementById('fieldDialogType');
+        const fieldDialogIndex = document.getElementById('fieldDialogIndex');
+        const fieldAlignment = document.getElementById('fieldAlignment');
+        const fieldFontSize = document.getElementById('fieldFontSize');
+        const fieldSpeed = document.getElementById('fieldSpeed');
+        const fieldTextColor = document.getElementById('fieldTextColor');
+        const fieldTextHex = document.getElementById('fieldTextHex');
+        const fieldTextAlpha = document.getElementById('fieldTextAlpha');
+        const fieldBgColor = document.getElementById('fieldBgColor');
+        const fieldBgHex = document.getElementById('fieldBgHex');
+        const fieldBgAlpha = document.getElementById('fieldBgAlpha');
+        const fieldBold = document.getElementById('fieldBold');
+        const fieldItalic = document.getElementById('fieldItalic');
+        const fieldKeep = document.getElementById('fieldKeep');
+        const fieldChain = document.getElementById('fieldChain');
+
+        // Floating Toolbar DOM
+        const ftColorPicker = document.getElementById('ftColorPicker');
+        const ftSwatches = document.getElementById('ftSwatches');
+        const ftSizeLabel = document.getElementById('ftSizeLabel');
+        const ftBold = document.getElementById('ftBold');
+        const ftItalic = document.getElementById('ftItalic');
+        const ftDialogType = document.getElementById('ftDialogType');
+        const ftDialogIndex = document.getElementById('ftDialogIndex');
+
+        // ==========================================
+        // 3. UTILITIES
+        // ==========================================
+        function showToast(msg, isError = false) {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = `px-3.5 py-2 rounded-lg border text-xs font-medium shadow-xl transition-opacity duration-300 ${
+                isError ? 'bg-rose-950 border-rose-500/60 text-rose-200' : 'bg-bgPanel border-cyan-500/50 text-cyan-200'
+            }`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function formatTimecode(sec) {
+            const s = Math.max(0, sec);
+            const mins = Math.floor(s / 60);
+            const rem = s % 60;
+            const whole = Math.floor(rem);
+            const hundredths = Math.floor((rem - whole) * 100 + 0.0001);
+            return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+        }
+
+        function hexToRgba01(hex, alpha = 1) {
+            const clean = (hex || '#FFFFFF').replace('#', '');
+            const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+            const r = parseInt(full.slice(0, 2), 16) || 0;
+            const g = parseInt(full.slice(2, 4), 16) || 0;
+            const b = parseInt(full.slice(4, 6), 16) || 0;
+            return {
+                r: Number((r / 255).toFixed(6)),
+                g: Number((g / 255).toFixed(6)),
+                b: Number((b / 255).toFixed(6)),
+                a: Number(Number(alpha).toFixed(3))
+            };
+        }
+
+        function hexToCssRgba(hex, alpha = 1) {
+            const c = hexToRgba01(hex, alpha);
+            return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${c.a})`;
+        }
+
+        function rgba01ToHex(c) {
+            if (!c) return '#FFFFFF';
+            const h = v => Math.max(0, Math.min(255, Math.round((v || 0) * 255))).toString(16).padStart(2, '0');
+            return `#${h(c.r)}${h(c.g)}${h(c.b)}`.toUpperCase();
+        }
+
+        function calcAutoFitX(text, fontSize) {
+            const clean = (text || '').replace(/<\/?[^>]+(>|$)/g, '');
+            let maxUnits = 0;
+            for (const line of clean.split('\n')) {
+                let u = 0;
+                for (const ch of line) u += ch.charCodeAt(0) > 0x2E7F ? 1.08 : 0.62;
+                if (u > maxUnits) maxUnits = u;
+            }
+            return Math.max(240, Math.min(8000, Math.ceil(maxUnits * fontSize + 120)));
+        }
+
+        function getSelectedSub() {
+            return selectedId === null ? null : (subtitles.find(s => s.id === selectedId) || null);
+        }
+
+        function getActiveMedia() {
+            return mediaMode === 'video' ? videoPlayer : (mediaMode === 'audio' ? audioPlayer : null);
+        }
+
+        function deselectSubtitle() {
+            if (selectedId === null) return;
+            selectedId = null;
+            floatingToolbar.classList.add('hidden');
+            syncInspector();
+            renderList();
+            renderTimelineClips();
+            renderStage(true);
+        }
+
+        function selectSubtitle(id, jumpToStart = false) {
+            selectedId = id;
+            const sub = getSelectedSub();
+            if (sub && jumpToStart) {
+                setTime(sub.start, true);
+            }
+            syncInspector();
+            renderList();
+            renderTimelineClips();
+            renderStage(true);
+        }
+
+        function updateMaxDuration() {
+            const maxSubEnd = subtitles.reduce((m, s) => Math.max(m, s.end || 0), 10);
+            const media = getActiveMedia();
+            const mediaDur = (media && isFinite(media.duration)) ? media.duration : 0;
+            maxDuration = Math.max(maxSubEnd + 5, mediaDur, 20);
+            updateTimelineWidth();
+            drawRuler();
+            renderTimelineClips();
+            updatePlayheadGPU();
+        }
+
+        // ==========================================
+        // 4. MEDIA LOADING (MP4 / WebM / MP3 / OGG / WAV)
+        // ==========================================
+        function loadMediaFile(file) {
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|mkv)$/i.test(file.name);
+            if (isPlaying) togglePlay();
+
+            if (isVideo) {
+                audioPlayer.pause();
+                audioPlayer.removeAttribute('src');
+                videoPlayer.src = url;
+                videoPlayer.classList.remove('hidden');
+                videoPlayer.volume = parseFloat(volumeSlider.value);
+                videoPlayer.playbackRate = playbackRate;
+                mediaMode = 'video';
+                videoPlayer.onloadedmetadata = () => {
+                    updateMaxDuration();
+                    videoPlayer.currentTime = Math.min(currentTime, videoPlayer.duration);
+                    showToast(`Loaded video: ${file.name}`);
+                };
+            } else {
+                videoPlayer.pause();
+                videoPlayer.classList.add('hidden');
+                videoPlayer.removeAttribute('src');
+                audioPlayer.src = url;
+                audioPlayer.volume = parseFloat(volumeSlider.value);
+                audioPlayer.playbackRate = playbackRate;
+                mediaMode = 'audio';
+                audioPlayer.onloadedmetadata = () => {
+                    updateMaxDuration();
+                    audioPlayer.currentTime = Math.min(currentTime, audioPlayer.duration);
+                    showToast(`Loaded audio: ${file.name}`);
+                };
+            }
+            mediaFilenameBadge.textContent = `${isVideo ? '🎬' : '🎵'} ${file.name}`;
+            mediaFilenameBadge.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 5. 16:9 STAGE RENDERING & DIRECT INTERACTION
+        // ==========================================
+        function renderStage(force = false) {
+            if (isInlineEditing) return;
+
+            const activeSubs = subtitles.filter(s => currentTime >= s.start && currentTime <= s.end);
+            // Cache key so 60fps playback does ZERO DOM work unless active subtitles change
+            const activeKey = activeSubs.map(s => s.id).join(',') + '|' + selectedId;
+            if (!force && activeKey === lastActiveKey) return;
+            lastActiveKey = activeKey;
+
+            const scale = stageContainer.clientWidth / 1920;
+            const showBoxes = toggleBoundingBox.checked;
+            stageOverlay.innerHTML = '';
+
+            let selectedBoxEl = null;
+
+            activeSubs.forEach(sub => {
+                const isSelected = sub.id === selectedId;
+                const box = document.createElement('div');
+
+                const topPct = sub.dialogIndex === 0 ? 26 : 74;
+                let leftPct = 50;
+                if (sub.alignment === 0) leftPct = 35;
+                else if (sub.alignment === 2) leftPct = 65;
+
+                box.className = 'absolute flex items-center justify-center pointer-events-auto cursor-move';
+                box.style.left = `${leftPct}%`;
+                box.style.top = `${topPct}%`;
+                box.style.transform = 'translate(-50%, -50%)';
+                box.style.width = `${sub.boxX * scale}px`;
+                box.style.height = `${sub.boxY * scale}px`;
+                box.style.backgroundColor = hexToCssRgba(sub.bgColor, sub.bgAlpha);
+                box.style.borderRadius = `${Math.max(4, 10 * scale)}px`;
+
+                if (isSelected) {
+                    box.style.border = '2px solid #00e5ff';
+                    box.style.boxShadow = '0 0 0 1px rgba(255,42,133,0.45)';
+                    box.style.zIndex = '25';
+                    selectedBoxEl = { el: box, sub };
+                } else if (showBoxes) {
+                    box.style.border = '1px dashed rgba(255,255,255,0.35)';
+                    box.style.zIndex = '15';
+                }
+
+                if (isSelected || showBoxes) {
+                    const badge = document.createElement('div');
+                    badge.className = `absolute -bottom-5 left-0 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap pointer-events-none ${
+                        isSelected ? 'bg-accentCyan text-slate-950 font-bold' : 'bg-slate-900/90 text-slate-300 border border-slate-700'
+                    }`;
+                    badge.textContent = `${TYPE_NAMES[sub.dialogType]} • ${sub.dialogIndex === 0 ? 'Above' : 'Below'} • ${ALIGN_NAMES[sub.alignment]} (${sub.boxX}×${sub.boxY})`;
+                    box.appendChild(badge);
+                }
+
+                const textEl = document.createElement('div');
+                textEl.className = 'inline-editable w-full px-2 leading-tight break-words';
+                textEl.style.color = hexToCssRgba(sub.color, sub.textAlpha);
+                textEl.style.fontSize = `${Math.max(8, sub.fontSize * scale)}px`;
+                textEl.style.textAlign = ALIGN_CSS[sub.alignment] || 'center';
+                textEl.style.fontWeight = sub.bold ? '700' : '400';
+                textEl.style.fontStyle = sub.italic ? 'italic' : 'normal';
+                textEl.style.textShadow = '0 2px 6px rgba(0,0,0,0.9)';
+                textEl.style.whiteSpace = 'pre-wrap';
+                textEl.textContent = sub.text;
+                box.appendChild(textEl);
+
+                // Select & Drag
+                box.addEventListener('pointerdown', (e) => {
+                    if (e.target.classList.contains('resize-handle') || isInlineEditing) return;
+                    e.stopPropagation();
+                    if (selectedId !== sub.id) {
+                        selectSubtitle(sub.id, false);
+                        return;
+                    }
+                    stageDrag = { mode: 'drag', sub, startX: e.clientX, startY: e.clientY, scale };
+                });
+
+                // Double-click Inline Edit
+                box.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    if (isPlaying) togglePlay();
+                    isInlineEditing = true;
+                    textEl.contentEditable = 'true';
+                    textEl.focus();
+
+                    const range = document.createRange();
+                    range.selectNodeContents(textEl);
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+
+                    const onKey = (ke) => {
+                        if (ke.key === 'Enter' && !ke.shiftKey) {
+                            ke.preventDefault();
+                            textEl.blur();
+                        } else if (ke.key === 'Escape') {
+                            textEl.blur();
+                        }
+                    };
+                    const onBlur = () => {
+                        textEl.contentEditable = 'false';
+                        textEl.removeEventListener('keydown', onKey);
+                        let val = textEl.innerText;
+                        if (!toggleAllowMultiline.checked) val = val.replace(/\r?\n/g, ' ').trim();
+                        sub.text = val;
+                        isInlineEditing = false;
+                        syncInspector();
+                        renderList();
+                        renderTimelineClips();
+                        renderStage(true);
+                    };
+                    textEl.addEventListener('keydown', onKey);
+                    textEl.addEventListener('blur', onBlur, { once: true });
+                });
+
+                // 8 Smooth 1px Resize Handles (50px to 8000px)
+                if (isSelected) {
+                    ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(h => {
+                        const handleEl = document.createElement('div');
+                        handleEl.className = `resize-handle handle-${h}`;
+                        handleEl.addEventListener('pointerdown', (e) => {
+                            e.stopPropagation();
+                            stageDrag = {
+                                mode: 'resize',
+                                handle: h,
+                                sub,
+                                startX: e.clientX,
+                                startY: e.clientY,
+                                origX: sub.boxX,
+                                origY: sub.boxY,
+                                scale
+                            };
+                        });
+                        box.appendChild(handleEl);
+                    });
+                }
+
+                stageOverlay.appendChild(box);
+            });
+
+            // Floating Quick-Edit Toolbar Positioning
+            if (selectedBoxEl) {
+                const { el, sub } = selectedBoxEl;
+                const sRect = stageContainer.getBoundingClientRect();
+                const bRect = el.getBoundingClientRect();
+                const cx = bRect.left - sRect.left + bRect.width / 2;
+                let ty = bRect.top - sRect.top - 44;
+                if (ty < 8) ty = bRect.bottom - sRect.top + 24;
+                const clampedX = Math.max(210, Math.min(sRect.width - 210, cx));
+
+                floatingToolbar.style.left = `${clampedX}px`;
+                floatingToolbar.style.top = `${ty}px`;
+                floatingToolbar.classList.remove('hidden');
+                syncFloatingToolbar(sub);
+            } else {
+                floatingToolbar.classList.add('hidden');
+            }
+        }
+
+        function syncFloatingToolbar(sub) {
+            ftColorPicker.value = sub.color;
+            ftSizeLabel.textContent = sub.fontSize;
+            ftDialogType.value = sub.dialogType;
+            ftDialogIndex.value = sub.dialogIndex;
+            ftBold.className = `w-6 h-6 rounded text-xs font-bold ${sub.bold ? 'bg-accentPink text-white' : 'text-slate-300 hover:bg-slate-700'}`;
+            ftItalic.className = `w-6 h-6 rounded text-xs italic font-serif ${sub.italic ? 'bg-accentPink text-white' : 'text-slate-300 hover:bg-slate-700'}`;
+            [0, 1, 2].forEach(a => {
+                const btn = document.getElementById(`ftAlign${a}`);
+                btn.className = `w-6 h-6 rounded flex items-center justify-center ${sub.alignment === a ? 'bg-accentCyan text-slate-950' : 'text-slate-300 hover:bg-slate-700'}`;
+            });
+        }
+
+        // CLICK OUTSIDE ON EMPTY STAGE TO DESELECT
+        stageContainer.addEventListener('pointerdown', (e) => {
+            if (floatingToolbar.contains(e.target)) return;
+            deselectSubtitle();
+        });
+        floatingToolbar.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        // ==========================================
+        // 6. PRO ZOOMABLE TIMELINE (10 – 600 px/sec, 0.01s PRECISION)
+        // ==========================================
+        function updateTimelineWidth() {
+            const viewW = timelineScroll.clientWidth || 800;
+            const totalW = Math.max(viewW, Math.ceil(maxDuration * pxPerSec) + 80);
+            timelineContent.style.width = `${totalW}px`;
+            rulerCanvas.width = viewW;
+        }
+
+        function drawRuler() {
+            const viewW = rulerCanvas.width;
+            const h = rulerCanvas.height;
+            const scrollLeft = timelineScroll.scrollLeft;
+
+            rulerCtx.clearRect(0, 0, viewW, h);
+            rulerCtx.fillStyle = '#10131d';
+            rulerCtx.fillRect(0, 0, viewW, h);
+
+            // Pick adaptive major/minor tick intervals based on pxPerSec
+            let majorStep = 10, minorStep = 2;
+            if (pxPerSec >= 400) { majorStep = 0.1; minorStep = 0.01; }
+            else if (pxPerSec >= 180) { majorStep = 0.5; minorStep = 0.05; }
+            else if (pxPerSec >= 90) { majorStep = 1; minorStep = 0.1; }
+            else if (pxPerSec >= 35) { majorStep = 2; minorStep = 0.5; }
+            else if (pxPerSec >= 18) { majorStep = 5; minorStep = 1; }
+
+            const startSec = Math.max(0, Math.floor((scrollLeft / pxPerSec) / minorStep) * minorStep);
+            const endSec = (scrollLeft + viewW) / pxPerSec + minorStep;
+
+            rulerCtx.font = '10px "JetBrains Mono", monospace';
+            rulerCtx.textBaseline = 'top';
+
+            const totalSteps = Math.ceil((endSec - startSec) / minorStep);
+            for (let i = 0; i <= totalSteps; i++) {
+                const t = Number((startSec + i * minorStep).toFixed(4));
+                const x = Math.round(t * pxPerSec - scrollLeft) + 0.5;
+                if (x < -10 || x > viewW + 10) continue;
+
+                const isMajor = Math.abs(Math.round(t / majorStep) * majorStep - t) < 0.0005;
+                rulerCtx.strokeStyle = isMajor ? '#475569' : '#23293d';
+                rulerCtx.beginPath();
+                rulerCtx.moveTo(x, isMajor ? 10 : 19);
+                rulerCtx.lineTo(x, h);
+                rulerCtx.stroke();
+
+                if (isMajor) {
+                    rulerCtx.fillStyle = '#94a3b8';
+                    const label = majorStep < 1 ? `${t.toFixed(2)}s` : `${t.toFixed(0)}s`;
+                    rulerCtx.fillText(label, x + 3, 2);
+                }
+            }
+        }
+
+        function renderTimelineClips() {
+            clipsTrack.innerHTML = '';
+            subtitles.forEach(sub => {
+                const isSelected = sub.id === selectedId;
+                const leftPx = sub.start * pxPerSec;
+                const widthPx = Math.max(10, (Math.max(sub.end, sub.start + 0.05) - sub.start) * pxPerSec);
+
+                const clip = document.createElement('div');
+                clip.className = `absolute top-2.5 h-14 rounded-md overflow-hidden cursor-grab active:cursor-grabbing flex items-center px-2 ${
+                    isSelected ? 'ring-2 ring-accentCyan z-20' : 'opacity-85 hover:opacity-100 z-10'
+                }`;
+                clip.style.left = `${leftPx}px`;
+                clip.style.width = `${widthPx}px`;
+                clip.style.backgroundColor = hexToCssRgba(sub.color, 0.28);
+                clip.style.borderLeft = `3px solid ${sub.color}`;
+
+                const label = document.createElement('span');
+                label.className = 'text-[11px] font-medium text-white truncate pointer-events-none';
+                label.textContent = sub.text;
+                clip.appendChild(label);
+
+                // Left & Right Trim Handles
+                const hLeft = document.createElement('div');
+                hLeft.className = 'clip-handle left-0';
+                hLeft.title = 'Drag to trim Start (0.01s)';
+                hLeft.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    selectedId = sub.id;
+                    timelineDrag = { mode: 'trimL', sub, startClientX: e.clientX, origStart: sub.start, origEnd: sub.end };
+                    syncInspector();
+                    renderList();
+                    renderStage(true);
+                });
+
+                const hRight = document.createElement('div');
+                hRight.className = 'clip-handle right-0';
+                hRight.title = 'Drag to trim End (0.01s)';
+                hRight.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    selectedId = sub.id;
+                    timelineDrag = { mode: 'trimR', sub, startClientX: e.clientX, origStart: sub.start, origEnd: sub.end };
+                    syncInspector();
+                    renderList();
+                    renderStage(true);
+                });
+
+                clip.appendChild(hLeft);
+                clip.appendChild(hRight);
+
+                // Drag middle of clip to move Start & End together
+                clip.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    selectedId = sub.id;
+                    setTime(sub.start, true);
+                    timelineDrag = { mode: 'move', sub, startClientX: e.clientX, origStart: sub.start, origEnd: sub.end };
+                    syncInspector();
+                    renderList();
+                    renderTimelineClips();
+                });
+
+                clipsTrack.appendChild(clip);
+            });
+        }
+
+        function setZoom(newPxPerSec, anchorClientX = null) {
+            const clamped = Math.max(10, Math.min(600, Math.round(newPxPerSec)));
+            if (clamped === pxPerSec) return;
+
+            const rect = timelineScroll.getBoundingClientRect();
+            const mouseOffsetInView = anchorClientX !== null ? (anchorClientX - rect.left) : (currentTime * pxPerSec - timelineScroll.scrollLeft);
+            const timeAtAnchor = (timelineScroll.scrollLeft + mouseOffsetInView) / pxPerSec;
+
+            pxPerSec = clamped;
+            zoomSlider.value = pxPerSec;
+            zoomLabel.textContent = `${pxPerSec} px/s`;
+
+            updateTimelineWidth();
+            timelineScroll.scrollLeft = Math.max(0, timeAtAnchor * pxPerSec - mouseOffsetInView);
+            drawRuler();
+            renderTimelineClips();
+            updatePlayheadGPU();
+        }
+
+        // Ruler Scrubbing
+        function scrubToClientX(clientX) {
+            const rect = timelineScroll.getBoundingClientRect();
+            const x = clientX - rect.left + timelineScroll.scrollLeft;
+            setTime(x / pxPerSec, true);
+        }
+
+        rulerCanvas.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            timelineDrag = { mode: 'scrub' };
+            scrubToClientX(e.clientX);
+        });
+
+        // Click empty timeline track space to deselect
+        clipsTrack.addEventListener('pointerdown', () => {
+            deselectSubtitle();
+        });
+
+        timelineScroll.addEventListener('scroll', () => drawRuler());
+        timelineScroll.addEventListener('wheel', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.25 : 0.8;
+                setZoom(pxPerSec * factor, e.clientX);
+            }
+        }, { passive: false });
+
+        // ==========================================
+        // 7. GLOBAL POINTER MOVE / UP (STAGE + TIMELINE)
+        // ==========================================
+        window.addEventListener('pointermove', (e) => {
+            if (stageDrag) {
+                const { mode, sub, startX, startY, scale } = stageDrag;
+                if (mode === 'resize') {
+                    const dx = (e.clientX - startX) / scale;
+                    const dy = (e.clientY - startY) / scale;
+                    const h = stageDrag.handle;
+                    let nx = stageDrag.origX;
+                    let ny = stageDrag.origY;
+                    // Smooth 1px continuous resizing from 50px to 8000px
+                    if (h.includes('e')) nx = stageDrag.origX + dx * 2;
+                    if (h.includes('w')) nx = stageDrag.origX - dx * 2;
+                    if (h.includes('s')) ny = stageDrag.origY + dy * 2;
+                    if (h.includes('n')) ny = stageDrag.origY - dy * 2;
+
+                    sub.boxX = Math.max(50, Math.min(8000, Math.round(nx)));
+                    sub.boxY = Math.max(50, Math.min(8000, Math.round(ny)));
+                    fieldBoxX.value = sub.boxX;
+                    fieldBoxY.value = sub.boxY;
+                    renderStage(true);
+                } else if (mode === 'drag') {
+                    const rect = stageContainer.getBoundingClientRect();
+                    const relY = (e.clientY - rect.top) / rect.height;
+                    const relX = (e.clientX - rect.left) / rect.width;
+                    const newIdx = relY < 0.5 ? 0 : 1;
+                    let newAlign = 1;
+                    if (relX < 0.34) newAlign = 0;
+                    else if (relX > 0.66) newAlign = 2;
+
+                    if (sub.dialogIndex !== newIdx || sub.alignment !== newAlign) {
+                        sub.dialogIndex = newIdx;
+                        sub.alignment = newAlign;
+                        syncInspector();
+                        renderStage(true);
+                    }
+                }
+            } else if (timelineDrag) {
+                if (timelineDrag.mode === 'scrub') {
+                    scrubToClientX(e.clientX);
+                } else {
+                    const dt = (e.clientX - timelineDrag.startClientX) / pxPerSec;
+                    const sub = timelineDrag.sub;
+                    if (timelineDrag.mode === 'move') {
+                        const dur = timelineDrag.origEnd - timelineDrag.origStart;
+                        const ns = Math.max(0, Number((timelineDrag.origStart + dt).toFixed(2)));
+                        sub.start = ns;
+                        sub.end = Number((ns + dur).toFixed(2));
+                    } else if (timelineDrag.mode === 'trimL') {
+                        sub.start = Math.max(0, Math.min(sub.end - 0.05, Number((timelineDrag.origStart + dt).toFixed(2))));
+                    } else if (timelineDrag.mode === 'trimR') {
+                        sub.end = Math.max(sub.start + 0.05, Number((timelineDrag.origEnd + dt).toFixed(2)));
+                    }
+                    fieldStart.value = sub.start;
+                    fieldEnd.value = sub.end;
+                    renderTimelineClips();
+                    renderStage(true);
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (timelineDrag && timelineDrag.mode !== 'scrub') {
+                updateMaxDuration();
+                renderList();
+            }
+            stageDrag = null;
+            timelineDrag = null;
+        });
+
+        // ==========================================
+        // 8. ZERO-LAG 60FPS PLAYBACK LOOP
+        // ==========================================
+        function updatePlayheadGPU() {
+            const x = currentTime * pxPerSec;
+            timelinePlayhead.style.transform = `translate3d(${x}px, 0, 0)`;
+            timecodeFormatted.textContent = formatTimecode(currentTime);
+            timecodeSeconds.textContent = `${currentTime.toFixed(2)}s`;
+        }
+
+        function setTime(t, syncMedia = true) {
+            currentTime = Math.max(0, Math.min(maxDuration, Number(t.toFixed(3))));
+            if (syncMedia) {
+                const media = getActiveMedia();
+                if (media && isFinite(media.duration)) {
+                    media.currentTime = Math.min(currentTime, media.duration);
+                }
+            }
+            updatePlayheadGPU();
+            renderStage(false);
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            iconPlay.classList.toggle('hidden', isPlaying);
+            iconPause.classList.toggle('hidden', !isPlaying);
+
+            const media = getActiveMedia();
+            if (isPlaying) {
+                if (media) {
+                    media.currentTime = Math.min(currentTime, media.duration || currentTime);
+                    media.playbackRate = playbackRate;
+                    media.play().catch(() => {});
+                }
+                lastFrameTs = performance.now();
+                requestAnimationFrame(playbackLoop);
+            } else {
+                if (media) media.pause();
+            }
+        }
+
+        function stopPlayback() {
+            if (isPlaying) togglePlay();
+            setTime(0, true);
+            timelineScroll.scrollLeft = 0;
+        }
+
+        function playbackLoop(now) {
+            if (!isPlaying) return;
+            const media = getActiveMedia();
+            if (media && !media.paused && !media.ended) {
+                currentTime = media.currentTime;
+            } else {
+                currentTime += ((now - lastFrameTs) / 1000) * playbackRate;
+            }
+            lastFrameTs = now;
+
+            if (currentTime >= maxDuration) {
+                currentTime = maxDuration;
+                togglePlay();
+            }
+
+            // ONLY 3 lightweight updates during playback:
+            updatePlayheadGPU();
+            renderStage(false);
+
+            // Auto-page timeline scroll smoothly when playhead exits right edge
+            const playheadX = currentTime * pxPerSec;
+            const viewW = timelineScroll.clientWidth;
+            if (playheadX > timelineScroll.scrollLeft + viewW - 24) {
+                timelineScroll.scrollLeft = playheadX - 60;
+            }
+
+            requestAnimationFrame(playbackLoop);
+        }
+
+        // ==========================================
+        // 9. SUBTITLE LIST & INSPECTOR SYNC
+        // ==========================================
+        function renderList() {
+            subtitles.sort((a, b) => a.start - b.start);
+            subCountBadge.textContent = subtitles.length;
+            subtitleListEl.innerHTML = '';
+
+            subtitles.forEach((sub, idx) => {
+                const isSel = sub.id === selectedId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer ${
+                    isSel ? 'bg-cyan-500/15 border border-cyan-500/40' : 'hover:bg-bgPanel2 border border-transparent'
+                }`;
+                row.onclick = () => selectSubtitle(sub.id, true);
+
+                const flags = (sub.keep ? '<span class="px-1 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono">K</span>' : '')
+                            + (sub.chain ? '<span class="px-1 rounded bg-cyan-500/20 text-accentCyan text-[9px] font-mono">C</span>' : '');
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                        <span class="text-[10px] font-mono text-slate-500 w-4 text-right">${idx + 1}</span>
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background:${sub.color}"></span>
+                        <span class="text-[10px] font-mono text-slate-400 shrink-0">${sub.start.toFixed(2)}–${sub.end.toFixed(2)}</span>
+                        <span class="text-xs text-slate-100 truncate">${escapeHtml(sub.text)}</span>
+                        ${flags}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="btn-dup px-1.5 py-0.5 rounded hover:bg-slate-700 text-slate-400 hover:text-accentCyan text-[11px]" title="Duplicate">+</button>
+                        <button class="btn-del px-1.5 py-0.5 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-[11px]" title="Delete">✕</button>
+                    </div>
+                `;
+
+                row.querySelector('.btn-dup').onclick = (e) => {
+                    e.stopPropagation();
+                    const clone = { ...sub, id: nextId++, start: Number((sub.end + 0.05).toFixed(2)), end: Number((sub.end + 1.5).toFixed(2)) };
+                    subtitles.push(clone);
+                    updateMaxDuration();
+                    selectSubtitle(clone.id, true);
+                };
+                row.querySelector('.btn-del').onclick = (e) => {
+                    e.stopPropagation();
+                    subtitles = subtitles.filter(s => s.id !== sub.id);
+                    if (selectedId === sub.id) selectedId = null;
+                    updateMaxDuration();
+                    syncInspector();
+                    renderList();
+                    renderStage(true);
+                };
+                subtitleListEl.appendChild(row);
+            });
+        }
+
+        function syncInspector() {
+            const sub = getSelectedSub();
+            if (!sub) {
+                inspectorEmpty.classList.remove('hidden');
+                inspectorForm.classList.add('hidden');
+                selectedBadge.textContent = 'None';
+                return;
+            }
+            inspectorEmpty.classList.add('hidden');
+            inspectorForm.classList.remove('hidden');
+            selectedBadge.textContent = `#${subtitles.findIndex(s => s.id === sub.id) + 1}`;
+
+            fieldTextSingle.value = sub.text.replace(/\n/g, ' ');
+            fieldTextMulti.value = sub.text;
+            fieldStart.value = sub.start;
+            fieldEnd.value = sub.end;
+            fieldBoxX.value = sub.boxX;
+            fieldBoxY.value = sub.boxY;
+            fieldDialogType.value = sub.dialogType;
+            fieldDialogIndex.value = sub.dialogIndex;
+            fieldAlignment.value = sub.alignment;
+            fieldFontSize.value = sub.fontSize;
+            fieldSpeed.value = sub.speed;
+
+            fieldTextColor.value = sub.color;
+            fieldTextHex.value = sub.color.toUpperCase();
+            fieldTextAlpha.value = sub.textAlpha;
+            fieldBgColor.value = sub.bgColor;
+            fieldBgHex.value = sub.bgColor.toUpperCase();
+            fieldBgAlpha.value = sub.bgAlpha;
+
+            fieldBold.checked = sub.bold;
+            fieldItalic.checked = sub.italic;
+            fieldKeep.checked = sub.keep;
+            fieldChain.checked = sub.chain;
+        }
+
+        function updateSelected(fn, rebuildTimeline = false) {
+            const sub = getSelectedSub();
+            if (!sub) return;
+            fn(sub);
+            syncInspector();
+            renderList();
+            if (rebuildTimeline) updateMaxDuration();
+            else renderTimelineClips();
+            renderStage(true);
+        }
+
+        // ==========================================
+        // 10. IMPORT / EXPORT (v2 MINIFIED .talk)
+        // ==========================================
+        function buildTalkJsonString() {
+            const events = [];
+            const sorted = [...subtitles].sort((a, b) => a.start - b.start);
+
+            sorted.forEach(sub => {
+                let text = sub.text;
+                if (sub.bold) text = `<b>${text}</b>`;
+                if (sub.italic) text = `<i>${text}</i>`;
+
+                const mk = (t, state) => ({
+                    index: 0,
+                    dialogType: Number(sub.dialogType),
+                    dialogIndex: Number(sub.dialogIndex),
+                    fontSize: Number(sub.fontSize),
+                    dialogState: state,
+                    alignment: Number(sub.alignment),
+                    speed: Number(sub.speed),
+                    dialogSize: { x: Number(sub.boxX), y: Number(sub.boxY) },
+                    textColor: hexToRgba01(sub.color, sub.textAlpha),
+                    bgColor: hexToRgba01(sub.bgColor, sub.bgAlpha),
+                    time: Number(t.toFixed(2)),
+                    text
+                });
+
+                events.push(mk(sub.start, sub.chain ? 0 : 1));
+                if (!sub.keep) events.push(mk(sub.end, 2));
+            });
+
+            events.sort((a, b) => a.time - b.time);
+            return JSON.stringify({
+                version: 2,
+                English: events,
+                ChineseS: events,
+                ChineseT: events,
+                Japanese: events,
+                Korean: events
+            });
+        }
+
+        function parseSrtTime(ts) {
+            const m = ts.trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+            if (!m) return 0;
+            return parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10) + parseInt(m[4], 10) / 1000;
+        }
+
+        function parseImportText(raw, offset = 0) {
+            const trimmed = raw.trim();
+            if (!trimmed) throw new Error('Input is empty.');
+
+            if (trimmed.startsWith('{')) {
+                const json = JSON.parse(trimmed);
+                let arr = [];
+                for (const l of ['English', 'Japanese', 'ChineseS', 'ChineseT', 'Korean']) {
+                    if (Array.isArray(json[l]) && json[l].length) { arr = json[l]; break; }
+                }
+                if (!arr.length) throw new Error('No subtitle events found in JSON.');
+                arr.sort((a, b) => a.time - b.time);
+
+                const parsed = [];
+                const openMap = new Map();
+                arr.forEach(ev => {
+                    const key = `${ev.dialogType ?? 2}_${ev.dialogIndex ?? 1}`;
+                    const st = ev.dialogState ?? 1;
+                    const t = Math.max(0, Number((ev.time + offset).toFixed(2)));
+                    if (st === 2) {
+                        if (openMap.has(key)) {
+                            openMap.get(key).end = t;
+                            openMap.get(key).keep = false;
+                            openMap.delete(key);
+                        }
+                    } else {
+                        if (openMap.has(key)) {
+                            openMap.get(key).end = t;
+                            openMap.get(key).keep = true;
+                        }
+                        let txt = ev.text || '';
+                        const bold = /<b>/i.test(txt);
+                        const italic = /<i>/i.test(txt);
+                        txt = txt.replace(/<\/?(b|i|u)>/gi, '');
+                        const sub = {
+                            id: nextId++,
+                            start: t,
+                            end: Number((t + 1.5).toFixed(2)),
+                            text: txt,
+                            color: rgba01ToHex(ev.textColor),
+                            textAlpha: ev.textColor?.a ?? 1,
+                            bgColor: rgba01ToHex(ev.bgColor),
+                            bgAlpha: ev.bgColor?.a ?? 0.5,
+                            fontSize: ev.fontSize ?? 45,
+                            boxX: ev.dialogSize?.x ?? 700,
+                            boxY: ev.dialogSize?.y ?? 150,
+                            dialogType: ev.dialogType ?? 2,
+                            dialogIndex: ev.dialogIndex ?? 1,
+                            alignment: ev.alignment ?? 1,
+                            speed: ev.speed ?? 1,
+                            bold, italic, keep: false, chain: st === 0
+                        };
+                        parsed.push(sub);
+                        openMap.set(key, sub);
+                    }
+                });
+                return parsed;
+            }
+
+            if (trimmed.includes('-->')) {
+                const blocks = trimmed.split(/\r?\n\r?\n/);
+                const cues = [];
+                for (const b of blocks) {
+                    const lines = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    const idx = lines.findIndex(l => l.includes('-->'));
+                    if (idx === -1) continue;
+                    const [sp, ep] = lines[idx].split('-->');
+                    const s = Math.max(0, Number((parseSrtTime(sp) + offset).toFixed(2)));
+                    const e = Math.max(s, Number((parseSrtTime(ep) + offset).toFixed(2)));
+                    const txt = lines.slice(idx + 1).join(' ').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+                    if (!txt) continue;
+                    const prev = cues[cues.length - 1];
+                    if (prev && prev.text === txt && s - prev.end <= 0.35) prev.end = Math.max(prev.end, e);
+                    else cues.push({ start: s, end: e, text: txt });
+                }
+                if (!cues.length) throw new Error('No valid SRT cues found.');
+                return cues.map(c => ({
+                    id: nextId++, start: c.start, end: c.end <= c.start ? Number((c.start + 0.5).toFixed(2)) : c.end,
+                    text: c.text, color: '#FFFFFF', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5,
+                    fontSize: 45, boxX: calcAutoFitX(c.text, 45), boxY: 150,
+                    dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1,
+                    bold: false, italic: false, keep: false, chain: false
+                }));
+            }
+
+            // Shorthand .txt
+            const parsed = [];
+            const alignMap = { left: 0, center: 1, right: 2, justified: 3, forcejustified: 4 };
+            for (const rawLine of trimmed.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (!line || line.startsWith('#')) continue;
+                const parts = line.split('|').map(p => p.trim());
+                if (parts.length < 2 || !parts[0].includes('->')) continue;
+                const [sv, ev] = parts[0].split('->').map(v => parseFloat(v.trim()));
+                if (isNaN(sv) || isNaN(ev)) continue;
+                const sub = {
+                    id: nextId++, start: Math.max(0, Number((sv + offset).toFixed(2))), end: Math.max(0, Number((ev + offset).toFixed(2))),
+                    text: parts[1].replace(/\\n/g, '\n'), color: '#FFFFFF', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5,
+                    fontSize: 45, boxX: 700, boxY: 150, dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1,
+                    bold: false, italic: false, keep: false, chain: false
+                };
+                if (parts[2]) {
+                    parts[2].split(/\s+/).forEach(tok => {
+                        if (tok === 'keep') sub.keep = true;
+                        else if (tok === 'chain') sub.chain = true;
+                        else if (tok.includes('=')) {
+                            const [k, v] = tok.split('=');
+                            const key = k.toLowerCase();
+                            if (key === 'color') sub.color = (NAMED_COLORS[v.toLowerCase()] || v).toUpperCase();
+                            else if (key === 'size') sub.fontSize = parseInt(v, 10) || 45;
+                            else if (key === 'box' && v.includes('x')) { const [w, h] = v.toLowerCase().split('x'); sub.boxX = parseInt(w, 10) || 700; sub.boxY = parseInt(h, 10) || 150; }
+                            else if (key === 'style') { sub.bold = v.toLowerCase().includes('b'); sub.italic = v.toLowerCase().includes('i'); }
+                            else if (key === 'align') sub.alignment = alignMap[v.toLowerCase()] ?? (parseInt(v, 10) || 1);
+                            else if (key === 'pos' && v.includes(',')) { const [dt, di] = v.split(','); sub.dialogType = parseInt(dt, 10); sub.dialogIndex = parseInt(di, 10); }
+                            else if (key === 'speed') sub.speed = parseFloat(v) || 1;
+                        }
+                    });
+                }
+                parsed.push(sub);
+            }
+            if (!parsed.length) throw new Error('No valid subtitle lines parsed.');
+            return parsed;
+        }
+
+        // ==========================================
+        // 11. WIRE UP EVENTS
+        // ==========================================
+        function initFloatingToolbar() {
+            PRESET_SWATCHES.forEach(hex => {
+                const btn = document.createElement('button');
+                btn.className = 'w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition';
+                btn.style.backgroundColor = hex;
+                btn.onclick = () => updateSelected(s => s.color = hex);
+                ftSwatches.appendChild(btn);
+            });
+            ftColorPicker.oninput = () => updateSelected(s => s.color = ftColorPicker.value.toUpperCase());
+            document.getElementById('ftSizeDown').onclick = () => updateSelected(s => s.fontSize = Math.max(10, s.fontSize - 2));
+            document.getElementById('ftSizeUp').onclick = () => updateSelected(s => s.fontSize = Math.min(200, s.fontSize + 2));
+            ftBold.onclick = () => updateSelected(s => s.bold = !s.bold);
+            ftItalic.onclick = () => updateSelected(s => s.italic = !s.italic);
+            [0, 1, 2].forEach(a => { document.getElementById(`ftAlign${a}`).onclick = () => updateSelected(s => s.alignment = a); });
+            ftDialogType.onchange = () => updateSelected(s => s.dialogType = parseInt(ftDialogType.value, 10));
+            ftDialogIndex.onchange = () => updateSelected(s => s.dialogIndex = parseInt(ftDialogIndex.value, 10));
+            document.getElementById('ftAutoFit').onclick = () => {
+                updateSelected(s => { s.text = s.text.replace(/\r?\n/g, ' '); s.boxX = calcAutoFitX(s.text, s.fontSize); });
+                showToast('Auto-fitted box width to 1 line!');
+            };
+            document.getElementById('ftClose').onclick = deselectSubtitle;
+        }
+
+        // Transport
+        btnPlayPause.onclick = togglePlay;
+        document.getElementById('btnStop').onclick = stopPlayback;
+        document.getElementById('btnStepBack').onclick = () => setTime(currentTime - 0.01, true);
+        document.getElementById('btnStepFwd').onclick = () => setTime(currentTime + 0.01, true);
+        document.getElementById('btnQuickSetStart').onclick = () => updateSelected(s => s.start = Number(currentTime.toFixed(2)), true);
+        document.getElementById('btnQuickSetEnd').onclick = () => updateSelected(s => s.end = Number(currentTime.toFixed(2)), true);
+
+        volumeSlider.oninput = () => { const v = parseFloat(volumeSlider.value); videoPlayer.volume = v; audioPlayer.volume = v; };
+        document.querySelectorAll('.speed-btn').forEach(btn => {
+            btn.onclick = () => {
+                playbackRate = parseFloat(btn.dataset.speed);
+                videoPlayer.playbackRate = playbackRate;
+                audioPlayer.playbackRate = playbackRate;
+                document.querySelectorAll('.speed-btn').forEach(b => b.className = 'speed-btn px-1.5 py-1 rounded text-slate-400 hover:text-white');
+                btn.className = 'speed-btn px-1.5 py-1 rounded bg-slate-700 text-white font-semibold';
+            };
+        });
+
+        // Zoom controls
+        zoomSlider.oninput = () => setZoom(parseInt(zoomSlider.value, 10));
+        document.getElementById('btnZoomIn').onclick = () => setZoom(pxPerSec * 1.4);
+        document.getElementById('btnZoomOut').onclick = () => setZoom(pxPerSec * 0.7);
+
+        // Inspector bindings
+        toggleAllowMultiline.onchange = () => {
+            fieldTextSingle.classList.toggle('hidden', toggleAllowMultiline.checked);
+            fieldTextMulti.classList.toggle('hidden', !toggleAllowMultiline.checked);
+        };
+        fieldTextSingle.oninput = () => updateSelected(s => s.text = fieldTextSingle.value);
+        fieldTextMulti.oninput = () => updateSelected(s => s.text = fieldTextMulti.value);
+        fieldStart.oninput = () => updateSelected(s => s.start = Math.max(0, parseFloat(fieldStart.value) || 0), true);
+        fieldEnd.oninput = () => updateSelected(s => s.end = Math.max(0, parseFloat(fieldEnd.value) || 0), true);
+        fieldBoxX.oninput = () => updateSelected(s => s.boxX = Math.max(50, Math.min(8000, parseInt(fieldBoxX.value, 10) || 400)));
+        fieldBoxY.oninput = () => updateSelected(s => s.boxY = Math.max(50, Math.min(8000, parseInt(fieldBoxY.value, 10) || 150)));
+        fieldDialogType.onchange = () => updateSelected(s => s.dialogType = parseInt(fieldDialogType.value, 10));
+        fieldDialogIndex.onchange = () => updateSelected(s => s.dialogIndex = parseInt(fieldDialogIndex.value, 10));
+        fieldAlignment.onchange = () => updateSelected(s => s.alignment = parseInt(fieldAlignment.value, 10));
+        fieldFontSize.oninput = () => updateSelected(s => s.fontSize = Math.max(10, parseInt(fieldFontSize.value, 10) || 45));
+        fieldSpeed.oninput = () => updateSelected(s => s.speed = parseFloat(fieldSpeed.value) || 1);
+        fieldTextColor.oninput = () => updateSelected(s => s.color = fieldTextColor.value.toUpperCase());
+        fieldTextHex.oninput = () => { if (/^#[0-9A-Fa-f]{6}$/.test(fieldTextHex.value)) updateSelected(s => s.color = fieldTextHex.value.toUpperCase()); };
+        fieldTextAlpha.oninput = () => updateSelected(s => s.textAlpha = parseFloat(fieldTextAlpha.value));
+        fieldBgColor.oninput = () => updateSelected(s => s.bgColor = fieldBgColor.value.toUpperCase());
+        fieldBgHex.oninput = () => { if (/^#[0-9A-Fa-f]{6}$/.test(fieldBgHex.value)) updateSelected(s => s.bgColor = fieldBgHex.value.toUpperCase()); };
+        fieldBgAlpha.oninput = () => updateSelected(s => s.bgAlpha = parseFloat(fieldBgAlpha.value));
+        fieldBold.onchange = () => updateSelected(s => s.bold = fieldBold.checked);
+        fieldItalic.onchange = () => updateSelected(s => s.italic = fieldItalic.checked);
+        fieldKeep.onchange = () => updateSelected(s => s.keep = fieldKeep.checked);
+        fieldChain.onchange = () => updateSelected(s => s.chain = fieldChain.checked);
+
+        document.getElementById('btnAutoFitLine').onclick = () => {
+            updateSelected(s => { s.text = s.text.replace(/\r?\n/g, ' '); s.boxX = calcAutoFitX(s.text, s.fontSize); });
+            showToast('Auto-fitted dialogSize.x!');
+        };
+
+        // Header Batch Tools
+        document.getElementById('btnApplyOffset').onclick = () => {
+            const off = parseFloat(document.getElementById('inputGlobalOffset').value);
+            if (isNaN(off) || off === 0) return showToast('Enter a valid offset in seconds', true);
+            subtitles.forEach(s => {
+                s.start = Math.max(0, Number((s.start + off).toFixed(2)));
+                s.end = Math.max(0, Number((s.end + off).toFixed(2)));
+            });
+            updateMaxDuration();
+            syncInspector();
+            renderList();
+            renderStage(true);
+            showToast(`Shifted all subtitles by ${off > 0 ? '+' : ''}${off}s`);
+        };
+
+        document.getElementById('btnForceOneLineAll').onclick = () => {
+            subtitles.forEach(s => {
+                s.text = s.text.replace(/\r?\n/g, ' ').replace(/\s{2,}/g, ' ').trim();
+                s.boxX = calcAutoFitX(s.text, s.fontSize);
+            });
+            syncInspector();
+            renderList();
+            renderStage(true);
+            showToast('Forced 1-line & auto-fitted all subtitles!');
+        };
+
+        document.getElementById('btnAddRow').onclick = () => {
+            const last = subtitles[subtitles.length - 1];
+            const start = last ? Number((last.end + 0.1).toFixed(2)) : Number(currentTime.toFixed(2));
+            const ns = {
+                id: nextId++, start, end: Number((start + 2.0).toFixed(2)), text: 'New subtitle',
+                color: last ? last.color : '#FFFFFF', textAlpha: 1, bgColor: '#000000', bgAlpha: 0.5,
+                fontSize: last ? last.fontSize : 48, boxX: 600, boxY: 150,
+                dialogType: 2, dialogIndex: 1, alignment: 1, speed: 1,
+                bold: false, italic: false, keep: false, chain: false
+            };
+            subtitles.push(ns);
+            updateMaxDuration();
+            selectSubtitle(ns.id, true);
+        };
+
+        // Media & Drag-Drop
+        document.getElementById('mediaFileInput').onchange = (e) => loadMediaFile(e.target.files[0]);
+        toggleStageGuides.onchange = () => stageGuidesLayer.classList.toggle('hidden', !toggleStageGuides.checked);
+        toggleBoundingBox.onchange = () => renderStage(true);
+
+        stageContainer.addEventListener('dragover', (e) => { e.preventDefault(); stageContainer.classList.add('drag-over-stage'); stageDropHint.classList.remove('hidden'); });
+        stageContainer.addEventListener('dragleave', () => { stageContainer.classList.remove('drag-over-stage'); stageDropHint.classList.add('hidden'); });
+        stageContainer.addEventListener('drop', (e) => {
+            e.preventDefault();
+            stageContainer.classList.remove('drag-over-stage');
+            stageDropHint.classList.add('hidden');
+            if (e.dataTransfer.files?.[0]) loadMediaFile(e.dataTransfer.files[0]);
+        });
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement?.tagName;
+            if (e.key === 'Escape') {
+                if (!document.getElementById('importModal').classList.contains('hidden')) {
+                    document.getElementById('importModal').classList.add('hidden');
+                } else {
+                    deselectSubtitle();
+                }
+                return;
+            }
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || isInlineEditing) return;
+            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); setTime(currentTime - 0.01, true); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); setTime(currentTime + 0.01, true); }
+            else if (e.key === '[') { e.preventDefault(); updateSelected(s => s.start = Number(currentTime.toFixed(2)), true); }
+            else if (e.key === ']') { e.preventDefault(); updateSelected(s => s.end = Number(currentTime.toFixed(2)), true); }
+        });
+
+        // Import & Export Modals
+        const importModal = document.getElementById('importModal');
+        const importTextarea = document.getElementById('importTextarea');
+        document.getElementById('btnOpenImport').onclick = () => importModal.classList.remove('hidden');
+        document.getElementById('btnCloseImport').onclick = () => importModal.classList.add('hidden');
+        document.getElementById('btnCancelImport').onclick = () => importModal.classList.add('hidden');
+        document.getElementById('importFileInput').onchange = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = () => { importTextarea.value = r.result; };
+            r.readAsText(f, 'UTF-8');
+        };
+        document.getElementById('btnConfirmImport').onclick = () => {
+            try {
+                const off = parseFloat(document.getElementById('importOffsetInput').value) || 0;
+                subtitles = parseImportText(importTextarea.value, off);
+                selectedId = subtitles[0]?.id ?? null;
+                updateMaxDuration();
+                if (subtitles[0]) setTime(subtitles[0].start, true);
+                syncInspector();
+                renderList();
+                renderStage(true);
+                importModal.classList.add('hidden');
+                showToast(`Imported ${subtitles.length} subtitles!`);
+            } catch (err) {
+                showToast(`Import error: ${err.message}`, true);
+            }
+        };
+
+        document.getElementById('btnExportTalk').onclick = () => {
+            const blob = new Blob([buildTalkJsonString()], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'map2.talk';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported minified map2.talk (version 2)!');
+        };
+
+        document.getElementById('btnCopyJson').onclick = () => {
+            const ta = document.createElement('textarea');
+            ta.value = buildTalkJsonString();
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Copied minified .talk JSON!');
+        };
+
+        // Responsive Resize
+        new ResizeObserver(() => {
+            updateTimelineWidth();
+            drawRuler();
+            renderStage(true);
+        }).observe(stageContainer);
+
+        // Boot
+        initFloatingToolbar();
+        updateMaxDuration();
+        syncInspector();
+        renderList();
+        setTime(2.04, true);
+    </script>
+</body>
+</html>
